@@ -5,3 +5,4 @@ statsmodels
 shiny
 shinywidgets
 quarto
+matplotlib
