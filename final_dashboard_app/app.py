@@ -63,8 +63,8 @@ from Q2_dashboard_helpers import (
     create_scatterplot
 )
 
-# Q2/Q3 states:  Compute ranges for each variable (keep plotting consistent)
-axis_ranges = compute_axis_ranges(
+# Q2 states:  Compute ranges for each variable (keep plotting consistent)
+Q2_axis_ranges = compute_axis_ranges(
     df=df,
     x_vars=education_vars,
     y_vars=health_vars
@@ -83,6 +83,11 @@ from Q3_dashboard_helpers import (
     create_single_year_scatter,
     create_anomaly_plot,
     get_flagged_countries_text,
+)
+Q3_axis_ranges = compute_axis_ranges(
+    df=df,
+    x_vars=list(x_names.keys()),
+    y_vars=list(y_names.keys()),
 )
 
 # Note: axis_ranges is computed in the same way for Q2 and Q3
@@ -506,16 +511,17 @@ app_ui = ui.page_navbar(
                 ui.markdown(
                     "## Visualization 1: Correlation matrix (Subtask 1)"
                 ),
-                ui.markdown(
-                    """
-                    **What it shows:** how strongly increases in sanitation or water access line up with improvements in each health outcome, across countries, from the start to the end of the window. Each box is one pair of measures, with the number of countries underneath.
-                    """
-                )
+            ),
+
+            ui.markdown(
+                """
+                **What it shows:** how strongly increases in sanitation or water access line up with improvements in each health outcome, across countries, from the start to the end of the window. Each box is one pair of measures, with the number of countries underneath.
+                """
             ),
 
             ui.div(
                 ui.output_plot("q3_correlation_matrix"),
-                style="max-width:1200px; margin:auto;"
+                style="max-width:850px; "
             )
         ),
 
@@ -555,16 +561,17 @@ app_ui = ui.page_navbar(
                     ui.markdown(
                         "## Visualization 2: Interactive scatter plot (Subtasks 1 and 2)"
                     ),
-                    ui.markdown(
-                        """
-                        **What it shows:** every dot is a country, so you can see the actual data behind the correlation. Hover over a dot for more information. Can pick any sanitation/water measure and any health outcome.
-                        **How to spot anomalies:** the dashed line is the normal pattern. Dots far above it improved more than their access gain predicts, and dots far below it improved less
-                        """
-                    )
+                ),
+
+                ui.markdown(
+                    """
+                    **What it shows:** every dot is a country, so you can see the actual data behind the correlation. Hover over a dot for more information. Can pick any sanitation/water measure and any health outcome.
+                    **How to spot anomalies:** the dashed line is the normal pattern. Dots far above it improved more than their access gain predicts, and dots far below it improved less
+                    """
                 ),
 
                 ui.div(
-                    ui.output_plot("q3_scatter"),
+                    output_widget("q3_scatter"),    # output_widget is for dynamic plotly
                     style="max-width:1200px; margin:auto;"
                 )
             ),
@@ -574,18 +581,21 @@ app_ui = ui.page_navbar(
                     ui.markdown(
                         "## Visualization 3: Interactive Horizontal Bar Plot (Subtask 2)"
                     ),
-                    ui.markdown(
-                        """
-                        **What it shows:** the dashed trend line in Step 2 (at the last year, in the "change" view) is the typical relationship between sanitation gains and health gains. Here, each country's bar is its **distance from that line**: its actual health improvement minus the improvement its sanitation gain would predict.Can pick any sanitation/water measure and any health outcome.
-                        - Dashed lines mark the cutoff (`ANOMALY_Z` standard deviations). Countries beyond them are flagged and printed below the chart.
-                        - A `***` means the country started with at least 95% access, so it had almost no room to improve. So shouldn't read too much into these points
-                        """
-                    )
                 ),
 
+                ui.markdown(
+                    """
+                    **What it shows:** the dashed trend line in Step 2 (at the last year, in the "change" view) is the typical relationship between sanitation gains and health gains. Here, each country's bar is its **distance from that line**: its actual health improvement minus the improvement its sanitation gain would predict.Can pick any sanitation/water measure and any health outcome.
+                    - Dashed lines mark the cutoff (`ANOMALY_Z` standard deviations). Countries beyond them are flagged and printed below the chart.
+                    - A `*` means the country started with at least 95 percent access, so it had almost no room to improve. (So don't read too much into these points)
+                    """
+                ),
+                
                 ui.div(
                     ui.output_plot("q3_anomaly_plot"),
-                    style="max-width:1200px; margin:auto;"
+                    style="""
+                        max-width:930px;
+                    """
                 )
             ),
 
@@ -689,7 +699,7 @@ def server(input, output, session):
             input.y_var(),
             input.color_var(),
             input.year(),
-            axis_ranges,
+            Q2_axis_ranges,
         )
         return fig
 
@@ -702,7 +712,9 @@ def server(input, output, session):
     # 3.1. Render logic: heatmap (static)
     @render.plot
     def q3_correlation_matrix():
-        return create_correlation_matrix(df)
+        return create_correlation_matrix(
+            filter_data_q3_range(df)
+        )
 
     # 3.2. Render logic: single-year scatterplot (interactive)
     @reactive.calc
@@ -719,7 +731,7 @@ def server(input, output, session):
     def q3_scatter():
         return create_single_year_scatter(
             q3_filtered_data_by_year(),
-            axis_ranges,
+            Q3_axis_ranges,
             year=input.q3_year(),
             x_var=input.q3_x_var(),
             y_var=input.q3_y_var(),

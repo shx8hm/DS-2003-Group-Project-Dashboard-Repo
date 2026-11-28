@@ -51,7 +51,7 @@ def compute_axis_ranges(
 
     for col in x_vars + y_vars:
         series = df[col].dropna()
-        padding = (series.max() - series.min())     # Update (inspired by HR's Q3's implementation of compute axis_ranges)
+        padding = (series.max() - series.min()) * 0.05     # Update (inspired by HR's Q3's implementation of compute axis_ranges)
         axis_ranges[col] = (
             series.min() - padding,
             series.max() + padding

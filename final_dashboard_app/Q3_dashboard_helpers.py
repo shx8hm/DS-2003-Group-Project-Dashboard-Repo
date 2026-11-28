@@ -136,7 +136,7 @@ def high_inital_health(changes):
     names = changes["Country Name"].str.replace(",", "", regex=False)
 
     # Add a * to countries that already had 95%+ access in their first year
-    stars = np.where(changes["x_start"] >= CEILING, "***", "")
+    stars = np.where(changes["x_start"] >= CEILING, "*", "")
 
     return names + stars
 
@@ -190,7 +190,11 @@ def create_correlation_matrix(data):
     )
 
     ax.set_title(f"Do bigger access gains go with bigger health improvements?\nCorrelation of changes, {START_YEAR}-{END_YEAR}, by country\n(Note: 'improvement' means increase in life-exp; decrease for mortality)", fontsize=12, weight="bold", pad=12)
-    ax.set_yticks(rotation=0) #makes the names easier to read
+    
+    ax.tick_params(
+        axis="y",
+        rotation=0,
+    ) #makes the names easier to read
     
     fig.tight_layout()
     return fig      # NOTE: Quarto expects a fig object that it'll render at runtime
@@ -241,13 +245,30 @@ def create_single_year_scatter(df_filtered, axis_ranges, year=2000, x_var="sanit
         )
 
     title = f"{x_names[x_var]} vs {y_names[y_var].lower()} ({year}) | r = {r:.2f}, # of Countries = {len(cur_data)}"
+    
+    # Fix axes to a reasonable range, so that points move
+    xmin, xmax = axis_ranges[x_var]
+    ymin, ymax = axis_ranges[y_var]
+    padding_x = (xmax - xmin) * 0.05  # add 5% padding
+    fig.update_xaxes(
+        range=[xmin - padding_x, xmax + padding_x],
+    )
+
+    padding_y = (ymax - ymin) * 0.05
+    fig.update_yaxes(
+        range=[ymin - padding_y, ymax + padding_y]
+    )
+    
     fig.update_layout(
         title=title,
         xaxis_title=x_names[x_var],
         yaxis_title=y_names[y_var],
-        xaxis_range=axis_ranges[x_var], #keep the axis range same across the graphs when variables change
-        yaxis_range=axis_ranges[y_var],
+        # xaxis_range=axis_ranges[x_var], #keep the axis range same across the graphs when variables change
+        # yaxis_range=axis_ranges[y_var],
     )
+
+
+
 
     return fig      # NOTE: Quarto expects a fig object that it'll render at runtime
 
@@ -305,7 +326,7 @@ def create_anomaly_plot(df_filtered, y_col="life_expectancy", x_col="sanitation_
 
     ax.set_xlabel(f"Actual minus expected: {y_increase_labels[y_col].lower()}", weight="bold")
     title = f"Which countries broke the pattern? ({START_YEAR}-{END_YEAR})"
-    title += f"\nTypical pattern: +10 points of {x_names[x_col].lower()} access = {slope * 10:+.2f} {y_units[y_col]}"
+    title += f"\nTypical pattern: +10 %-points of {x_names[x_col].lower()} access = {slope * 10:+.2f} {y_units[y_col]}"
     ax.set_title(title)
     ax.legend(
         handles=[
@@ -351,7 +372,11 @@ def get_flagged_countries_text(df_filtered, y_col="life_expectancy", x_col="sani
     changes["difference"] = changes["y_improvement"] - expected
     cutoff = ANOMALY_Z * changes["difference"].std()
 
-    # 4. print the info of the countries that were flagged
+    # 4. label countries that already had high-inital health and sort difference from most to least
+    changes["label"] = high_inital_health(changes)
+    changes = changes.sort_values("difference").reset_index(drop=True)
+
+    # 5. print the info of the countries that were flagged
     flagged = changes[changes["difference"].abs() >= cutoff]
     info = "Flagged countries (gap from expected):\n"
     for _, row in flagged.iterrows():
