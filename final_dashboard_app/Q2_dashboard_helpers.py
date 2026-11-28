@@ -51,9 +51,10 @@ def compute_axis_ranges(
 
     for col in x_vars + y_vars:
         series = df[col].dropna()
+        padding = (series.max() - series.min())     # Update (inspired by HR's Q3's implementation of compute axis_ranges)
         axis_ranges[col] = (
-            series.min(),
-            series.max()
+            series.min() - padding,
+            series.max() + padding
         )
 
     return axis_ranges      # NOTE: compute_axis_ranges(...) will be called in the make_plot() function

@@ -1,3 +1,4 @@
+ipykernel
 pandas
 numpy
 plotly
@@ -6,3 +7,4 @@ shiny
 shinywidgets
 quarto
 matplotlib
+seaborn
