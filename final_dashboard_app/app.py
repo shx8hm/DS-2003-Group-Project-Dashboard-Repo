@@ -60,7 +60,9 @@ from Q2_dashboard_helpers import (
     health_vars,
     filter_data,
     compute_axis_ranges,
-    create_scatterplot
+    create_scatterplot,
+    filter_data_q2_range,
+    q2_create_correlation_matrix,
 )
 
 # Q2 states:  Compute ranges for each variable (keep plotting consistent)
@@ -79,10 +81,11 @@ from Q3_dashboard_helpers import (
     x_names,
     y_names,
     filter_data_q3_range,
-    create_correlation_matrix,
+    q3_create_correlation_matrix,
     create_single_year_scatter,
     create_anomaly_plot,
     get_flagged_countries_text,
+    ANOMALY_Z,
 )
 Q3_axis_ranges = compute_axis_ranges(
     df=df,
@@ -369,7 +372,7 @@ app_ui = ui.page_navbar(
                 """
                 *Note: 2020 data is largely missing from our data source, hence the downward trend in the GDP-per-capita plot*
                 
-                **Key takeaways (by region): **
+                **Key takeaways (by region):**
                 - On average, across the timeframe, both regions showed significant economic growth, educational attainment, and sanitation, as measured by these metrics. 
                 - East Asia (on the average) showed a higher magnitude of economic growth across this period
                 -- *This may be explained by the already-developed economy of Japan, followed by the rapid growth of South Korea and China since 1980 into major powerhouses for manufacturing, R+D, and IT industries.* 
@@ -432,6 +435,33 @@ app_ui = ui.page_navbar(
 
         "Q2 - Education and Health",
 
+        # 2.1 - Static heatmap (correlation matrix between education/health)
+        ui.card(
+            ui.card_header(
+                ui.markdown(
+                    "## Q2: Correlation heatmap (education and health)"
+                ),
+            ),
+
+            ui.markdown(
+                """
+                - **Purpose:** This heatmap provides an overview to how-strongly improving educational-access corresponds to improvements in public-health outcomes. 
+                - **Shows:** how strongly increases in educational access lines up with improvements in each health outcome, across countries, from 1980-2019. Each box is one pair of measures, with the number of countries underneath.
+                - **Conclusion: Strongest Insight:** From 1980-2019, increases in **secondary enrollment** (%) is moderately correlated with improvement in overall life expectancy.
+                    - **Notably**, increases in **progression_to_secondary** correspond to decreases in infant and under-5 mortality. 
+                    - *Limitation: As noted in the About page's `Coverage` section, `secondary enrollment` had only 60% non-null values across all country-year combinations. Thus, we'd need to find more reliable/complete data to draw stronger conclusions regarding secondary enrollment and health.*
+                - **Conclusion: Weaker Insights:** Across this period, primary enrollment improvements had near-zero (<0.1) correlation with health improvements. 
+                    - In context, this may be explained by the relatively-high primary enrollment rates East and Southeast Asia had (verified externally) from 1980.
+                    - In other words, since overall primary enrollment started-out pretty high, there wasn't much improvement room to be measured.  
+                """
+            ),
+
+            ui.div(
+                ui.output_plot("q2_correlation_matrix"),
+                style="max-width:850px; "
+            )
+        ),
+
         ui.layout_sidebar(
 
             ui.sidebar(
@@ -485,7 +515,19 @@ app_ui = ui.page_navbar(
             # provide a clean title for Q2's scatterplot
             ui.card(
                 ui.card_header(
-                    "Interactive Scatter: Education vs Health Outcomes (E / SE Asia)"
+                    "## Q2 Interactive Scatter: Education vs Health Outcomes (E / SE Asia)"
+                ),
+
+                ui.markdown(
+                    """
+                    - **Overview:** How strongly does access to education correspond to public-health outcomes, across individual years *(1980-2019 in E/SE Asia)*?
+                    - **Education metrics:** Adult literacy rate (%), Primary enrollment (%), Secondry enrollment (%)
+                    - **Health metrics:** Life expectancy (years), Infant mortality (per 1000 births), Under-5 mortality (per 1000 births)
+                    <br><br>
+                    - **Key takeaways:** Across the countries and education metrics, **Secondary Enrollment** is most-strongly correlated with higher public-health outcomes. 
+                        - *Note: For Q2 (here), we are visualizing info for countries in specific years; a user can slide the 'year' selector to animate changes.*
+                        - *We'll explore explicit change-over-time in Q3 (for Sanitation and Health metrics), since they're more directly/practically related.*
+                    """
                 ),
 
                 ui.div(
@@ -509,13 +551,15 @@ app_ui = ui.page_navbar(
         ui.card(
             ui.card_header(
                 ui.markdown(
-                    "## Visualization 1: Correlation matrix (Subtask 1)"
+                    "## Q3 Visual 1: Correlation heatmap (Subtask 1)"
                 ),
             ),
 
             ui.markdown(
                 """
-                **What it shows:** how strongly increases in sanitation or water access line up with improvements in each health outcome, across countries, from the start to the end of the window. Each box is one pair of measures, with the number of countries underneath.
+                - **Purpose:** This heatmap provides an overview to how strongly increases in sanitation variables correspond to improvements in health outcomes. 
+                - **Shows:** how strongly increases in sanitation or water access line up with improvements in each health outcome, across countries, from 2000-2019 (data for sanitation is available only after 2000). Each box is one pair of measures, with the number of countries underneath.
+                - **Insights:** Infant and Under-5 mortality rates are more-strongly correlated with both types of sanitation improvements. 
                 """
             ),
 
@@ -532,8 +576,8 @@ app_ui = ui.page_navbar(
             ui.sidebar(
                 # Year selector
                 ui.input_slider(
-                    "q3_year",
-                    "Year",
+                    "q3_scatter_year",
+                    "Select Year",
                     min=2000,
                     max=2019,
                     value=2000,     # consistent with create_single_year_scatter's default year=2000 value, in Q3_dashboard_helpers.py
@@ -541,14 +585,14 @@ app_ui = ui.page_navbar(
 
                 # Sanitation metric selector (x)
                 ui.input_select(
-                    "q3_x_var",
+                    "q3_scatter_x_var",
                     "Sanitation Metric (x)",
                     choices=list(x_names)
                 ),
 
                 # Health metric selector (y)
                 ui.input_select(
-                    "q3_y_var",
+                    "q3_scatter_y_var",
                     "Health Metric (y)",
                     choices=list(y_names)
                 )
@@ -565,14 +609,36 @@ app_ui = ui.page_navbar(
 
                 ui.markdown(
                     """
-                    **What it shows:** every dot is a country, so you can see the actual data behind the correlation. Hover over a dot for more information. Can pick any sanitation/water measure and any health outcome.
-                    **How to spot anomalies:** the dashed line is the normal pattern. Dots far above it improved more than their access gain predicts, and dots far below it improved less
+                    - **What it shows:** every dot is a country, so you can see the actual data behind the correlation. Hover over a dot for more information. Can pick any sanitation/water measure and any health outcome.<br>
+                    - **How to spot anomalies:** the dashed line is the normal pattern. Dots far above it improved more than their access gain predicts, and dots far below it improved less
                     """
                 ),
 
                 ui.div(
                     output_widget("q3_scatter"),    # output_widget is for dynamic plotly
                     style="max-width:1200px; margin:auto;"
+                )
+            ),
+        ),
+
+
+        # Q3, Viz #3: 
+        #   Anomaly barchart (unusually-high or unusually-low change-over-time; interactive)
+        #   User chooses: Sanitation metric (x), Health metric (y)
+        ui.layout_sidebar(
+            ui.sidebar(
+                # Sanitation metric selector (x)
+                ui.input_select(
+                    "q3_anomaly_x_var",
+                    "Sanitation Metric (x)",
+                    choices=list(x_names)
+                ),
+
+                # Health metric selector (y)
+                ui.input_select(
+                    "q3_anomaly_y_var",
+                    "Health Metric (y)",
+                    choices=list(y_names)
                 )
             ),
 
@@ -584,10 +650,13 @@ app_ui = ui.page_navbar(
                 ),
 
                 ui.markdown(
-                    """
-                    **What it shows:** the dashed trend line in Step 2 (at the last year, in the "change" view) is the typical relationship between sanitation gains and health gains. Here, each country's bar is its **distance from that line**: its actual health improvement minus the improvement its sanitation gain would predict.Can pick any sanitation/water measure and any health outcome.
-                    - Dashed lines mark the cutoff (`ANOMALY_Z` standard deviations). Countries beyond them are flagged and printed below the chart.
-                    - A `*` means the country started with at least 95 percent access, so it had almost no room to improve. (So don't read too much into these points)
+                    f"""
+                    **Shows:** the dashed trend line in Step 2 (at the last year, in the "change" view) is the typical relationship between sanitation gains and health gains. Here, each country's bar is its **distance from that line**: its actual health improvement minus the improvement its sanitation gain would predict.<br>
+                    **Interactivity:** Pick any sanitation/water measure and any health outcome.
+
+                    - Dashed lines mark the cutoff (+/-{ANOMALY_Z} standard deviations) for a change-in-y that is an 'outlier'. 
+                    - Countries with a change (in y; health outcome) that deviates more than +/-{ANOMALY_Z} s.d. (from the expected change in health outcome (y) given its change in sanitation (x)) are colored as red/green, and explicitly listed below the chart.
+                    - A `*` means the country started with at least 95 percent access (to water/santitation (x)), so it had almost no room to improve. (So `*` means 'doesn't represent a meainingful change from 2000-2019'). 
                     """
                 ),
                 
@@ -602,7 +671,7 @@ app_ui = ui.page_navbar(
             ui.card(
                 ui.card_header(
                     ui.markdown(
-                        "Note: Flagged Countries (who started at >=95 health metric)"
+                        "Q3 V2: Unusually-high 2000-2019 change in [sanitation]"
                     ),
                 ),
 
@@ -611,7 +680,7 @@ app_ui = ui.page_navbar(
                     style="max-width:1200px; margin:auto;"
                 )
             )
-        ),
+        )
     ),
 
 
@@ -678,7 +747,16 @@ def server(input, output, session):
     """
     QUESTION 2 (dynamic) RENDER LOGIC
     """
-    # Q2.1. FILTER DATA: when UI-input-values are changed, re-filter the displayed-data accordingly. 
+    # 2.1. Render logic: heatmap (static)
+    @render.plot
+    def q2_correlation_matrix():
+        return q2_create_correlation_matrix(
+            filter_data_q2_range(df),
+            x_vars=education_vars,
+            y_vars=health_vars
+        )
+    
+    # Q2.2. FILTER DATA: when UI-input-values are changed, re-filter the displayed-data accordingly. 
     @reactive.calc  
     def q2_filtered_data_by_year_region():     # NOTE: This filter() function may be used across Q2-Q4. 
         # invoke dashboard_helpers.filter_data(...) 
@@ -690,7 +768,7 @@ def server(input, output, session):
             include_southeast="Southeast Asia" in input.regions(),
         )
     
-    # Q2.2. DISPLAY SCATTER: Render the scatterplot (perhaps again, when the UI values changed)
+    # Q2.3. DISPLAY SCATTER: Render the scatterplot (perhaps again, when the UI values changed)
     @render_plotly
     def Q2_scatterplot():
         fig = create_scatterplot(
@@ -712,7 +790,7 @@ def server(input, output, session):
     # 3.1. Render logic: heatmap (static)
     @render.plot
     def q3_correlation_matrix():
-        return create_correlation_matrix(
+        return q3_create_correlation_matrix(
             filter_data_q3_range(df)
         )
 
@@ -723,7 +801,7 @@ def server(input, output, session):
         #   a helper function in Q2_dashboard_helpers.py
         return filter_data(
             df,
-            year=input.q3_year(),
+            year=input.q3_scatter_year(),
             include_east=True,          # For Q3, east and southeast are always included
             include_southeast=True      # 
         )
@@ -732,19 +810,19 @@ def server(input, output, session):
         return create_single_year_scatter(
             q3_filtered_data_by_year(),
             Q3_axis_ranges,
-            year=input.q3_year(),
-            x_var=input.q3_x_var(),
-            y_var=input.q3_y_var(),
+            year=input.q3_scatter_year(),
+            x_var=input.q3_scatter_x_var(),
+            y_var=input.q3_scatter_y_var(),
         )
         
 
-    # 3.3. Render logic: Anomaly barchart (interactive)
+    # 3.3. Render logic: Anomaly barchart (unusually-high or unusually-low change-over-time; interactive)
     @render.plot
     def q3_anomaly_plot():
         return create_anomaly_plot(
             filter_data_q3_range(df),   # this 'filter by range' is a static range 2000-2019. 
-            y_col=input.q3_y_var(),
-            x_col=input.q3_x_var(),
+            y_col=input.q3_anomaly_y_var(),
+            x_col=input.q3_anomaly_x_var(),
         )
 
     # 3.5. Flagged countries (who started 2000-2019 with 95% or better sanitation metric (not much 'improvement' available))
@@ -752,8 +830,8 @@ def server(input, output, session):
     def q3_flagged_countries():
         return get_flagged_countries_text(
             filter_data_q3_range(df),   # this 'filter by range' is a static range 2000-2019. 
-            y_col=input.q3_y_var(),
-            x_col=input.q3_x_var(),
+            y_col=input.q3_anomaly_y_var(),
+            x_col=input.q3_anomaly_x_var(),
         )
 
     """

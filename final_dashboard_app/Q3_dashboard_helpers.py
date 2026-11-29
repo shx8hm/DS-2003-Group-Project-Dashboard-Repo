@@ -66,8 +66,9 @@ higher_is_better = {
 
 
 # 1.5. read in the data and copy it into a dataframe
+"""NOTE: 11/28 PM relocated - read CSV + filter data is now done ONCE, in app.py (globally at startup) """
 # df = pd.read_csv("asia_health_sanitation.csv")    # old address (pre-integration-test 11/27)
-df = pd.read_csv("../data/clean/panel_1980_2010.csv")
+# df = pd.read_csv("../data/clean/panel_1980_2010.csv")
 
 
 # NOTE: (11/27 PM - RELOCATED - read CSV + filter data IS NOW DONE once in app.py (once globally at startup))
@@ -155,7 +156,7 @@ def high_inital_health(changes):
 # 
 #   Each box is one pair of measures, with the number of countries underneath.
 # ============================================================================
-def create_correlation_matrix(data):
+def q3_create_correlation_matrix(data):
     correlations = pd.DataFrame(index=x_names.values(), columns=y_names.values(), dtype=float)
     box_text = pd.DataFrame(index=x_names.values(), columns=y_names.values(), dtype=object)
 
@@ -168,7 +169,7 @@ def create_correlation_matrix(data):
 
             #store the results
             correlations.loc[x_label, y_label] = r
-            box_text.loc[x_label, y_label] = f"{r:.2f}\n(# of countries={len(changes)})"
+            box_text.loc[x_label, y_label] = f"{r:.2f}\n(n={len(changes)})"
 
 
     fig, ax = plt.subplots(

@@ -18,6 +18,8 @@ import pandas as pd
 import numpy as np
 import plotly.express as px
 import statsmodels.api as sm # for trendline
+import matplotlib.pyplot as plt
+import seaborn as sns
 # import ipywidgets as widgets      # DELETED - was used in mockups
 
 
@@ -39,6 +41,12 @@ health_vars = [
     "infant_mortality",
     "under5_mortality"
 ]
+#   NOTE: some columns have lower-as-better (e.g., infant mortality), while higher-is-better for life expectency
+higher_is_better = {
+    "life_expectancy": True,
+    "infant_mortality": False,
+    "under5_mortality": False,
+}
 
 # 1.3. Compute global range (xmin, xmax, ymin, ymax) per variable
 #   PURPOSE: so that the axes remain stable whilst the points move across time
@@ -59,12 +67,106 @@ def compute_axis_ranges(
 
     return axis_ranges      # NOTE: compute_axis_ranges(...) will be called in the make_plot() function
 
+START_YEAR = 1980
+END_YEAR = 2019
+
+def filter_data_q2_range(df):
+    df_filtered = df[df["Year"].between(START_YEAR, END_YEAR)].copy()
+    return df_filtered
 
 
 
 
 
 """ SECTION 2. DATA-LOGIC Functions (filter_data, trendlines, correlation, coverage) """
+# ============================================================================
+# PART 3: Function for rendering correlation matrix
+# 
+#   Shows: how strongly increases in sanitation or water access 
+#   correspond-to improvements in each health outcome, from 2000-2019. 
+# 
+#   Each box is one pair of measures, with the number of countries underneath.
+# ============================================================================
+# 2.1. get_changes() - dynamic update function for when data-filtering UI is changed
+def q3_get_changes(data, y_col, x_col):
+    #if there is an empty column for the given year, just drop the row
+    valid = data.dropna(subset=[x_col, y_col]).sort_values("Year")
+
+
+    # aggregate the data based on its year from the start year to the end year
+    agg_data = valid.groupby("Country Name").agg(
+        region=("region", "first"),
+        start_year=("Year", "first"),
+        end_year=("Year", "last"),
+        x_start=(x_col, "first"),
+        x_end=(x_col, "last"),
+        y_start=(y_col, "first"),
+        y_end=(y_col, "last"),
+    )
+
+
+    #determine total change from start year to end year
+    agg_data["x_change"] = agg_data["x_end"] - agg_data["x_start"]
+    agg_data["y_change"] = agg_data["y_end"] - agg_data["y_start"]
+
+
+    #since there is a mix of higher percent being better, negate the percentange if higher isn't better to reflect a positive change
+    agg_data["y_improvement"] = agg_data["y_change"] if higher_is_better[y_col] else -agg_data["y_change"]
+
+
+    #drop any country where it only has a single year of data
+    agg_data = agg_data[agg_data["end_year"] > agg_data["start_year"]]
+
+    return agg_data.reset_index()
+
+
+# Create correlation matrix for Q2 (borrowed from Q3)
+def q2_create_correlation_matrix(df, x_vars, y_vars):
+
+    correlations = pd.DataFrame(index=x_vars, columns=y_vars, dtype=float)
+    box_text = pd.DataFrame(index=x_vars, columns=y_vars, dtype=object)
+
+
+    for x_col in x_vars:
+        for y_col in y_vars:
+            #get the correlation for each x,y column pair
+            changes = q3_get_changes(df, y_col, x_col)
+            r = changes["x_change"].corr(changes["y_improvement"])
+
+            #store the results
+            correlations.loc[x_col, y_col] = r
+            box_text.loc[x_col, y_col] = f"{r:.2f}\n(n={len(changes)})"
+
+
+    fig, ax = plt.subplots(
+        figsize=(9, 4)
+    )
+
+    sns.heatmap(
+        correlations,
+        ax=ax,
+        annot=box_text,
+        fmt="",
+        cmap="RdBu",
+        vmin=-1,
+        vmax=1,
+        linewidths=2,
+        linecolor="white",
+        cbar_kws={"label": "Correlation of Data Columns"},
+        annot_kws={"size": 12, "weight": "bold"},
+    )
+
+    ax.set_title(f"How much does higher educational access (x) mean bigger health improvements (y)?\nCorrelation of changes, {START_YEAR}-{END_YEAR}, by country\n(Note: 'improvement' means increase in life-exp; decrease for mortality)", fontsize=12, weight="bold", pad=12)
+    
+    ax.tick_params(
+        axis="y",
+        rotation=0,
+    ) #makes the names easier to read
+    
+    fig.tight_layout()
+    return fig      # NOTE: Quarto expects a fig object that it'll render at runtime
+
+
 
 # 2.1. filter_data()
 #   display only data for the selected year and region
