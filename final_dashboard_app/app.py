@@ -101,6 +101,19 @@ Q3_axis_ranges = compute_axis_ranges(
 Q4 State SETUP
 """
 
+from Q4_dashboard_helpers import (
+    prepare_q4_data,
+    create_q4_scatter,
+    create_q4_correlation_plot,
+    create_q4_heatmap,
+)
+
+# Precompute all Q4 state once
+Q4_state = prepare_q4_data(df)
+
+
+
+
 
 
 
@@ -690,12 +703,95 @@ app_ui = ui.page_navbar(
     # ============================================================
 
     ui.nav_panel(
-        "Q4 - Econ. and Health",
 
-        ui.h3("Question 4"),
+        "Q4 - Fertility and GDP",
 
-        ui.p("Notebook integration pending.")
-    ),
+        ui.layout_sidebar(
+
+            # Sidebar for Viz. Q4.1 (fertility-vs-GDP Scatterplot) 
+            ui.sidebar( 
+
+                ui.input_slider(
+                    "q4_year",
+                    "Year",
+                    min=min(Q4_state["years"]),
+                    max=max(Q4_state["years"]),
+                    value=max(Q4_state["years"]),
+                ),
+            ),
+
+            # Viz. Q4.1 (interactive fertility-vs-GDP Scatterplot)
+            ui.card(
+
+                ui.card_header(
+                    "Visualization 1: Fertility vs GDP"
+                ),
+
+                ui.markdown(
+                    """
+                    Select a year and explore the
+                    relationship between GDP per capita
+                    and adolescent fertility.
+                    """
+                ),
+
+                ui.div(
+                    output_widget(
+                        "q4_scatter",
+                    ), 
+                    style="max-width:1000px; ",
+                ),
+            ),  # card
+        ),  # layout_sidebar
+
+        # Viz. Q4.2. Static linechart (fertility(x)-vs-GDP(y): their Correlation-over-time, by year)
+        ui.card(
+
+            ui.card_header(
+                "Visualization 2: Correlation Over Time"
+            ),
+
+            ui.markdown(
+                """
+                Pearson correlation between GDP
+                per capita (x) and adolescent fertility (y)
+                for each year.
+                """
+            ),
+
+            ui.div(
+                output_widget(
+                    "q4_correlation",
+                ), 
+                style="max-width:600px;",
+            ),
+        ),  # card
+
+        # Viz. 4.3. Residual Heatmap
+        ui.card(
+
+            ui.card_header(
+                "Visualization 3: Residual Heatmap"
+            ),
+
+            ui.markdown(
+                """
+                Positive values indicate fertility
+                higher than predicted by GDP.
+                Negative values indicate fertility
+                lower than predicted.
+                """
+            ),
+
+            ui.div(
+                output_widget(
+                    "q4_heatmap",
+                ), 
+                style="max-width:1000px;",
+            ),
+        ),  # card
+
+    ),  # Q4 master nav_panel
 
     title="Dashboard (E/SE Asia Development; 1980-2019)"
 )
@@ -834,9 +930,37 @@ def server(input, output, session):
             x_col=input.q3_anomaly_x_var(),
         )
 
-    """
-    # QUESTION 4 (dynamic) RENDER LOGIC
-    """
+
+
+    # ============================================================
+    # QUESTION 4 - Render Logic (uses once-calculated Q4_state)
+    # ============================================================
+
+    @render_plotly
+    def q4_scatter():
+
+        return create_q4_scatter(
+            Q4_state,
+            input.q4_year(),
+        )
+
+
+    @render_plotly
+    def q4_correlation():
+
+        return create_q4_correlation_plot(
+            Q4_state
+        )
+
+
+    @render_plotly
+    def q4_heatmap():
+
+        return create_q4_heatmap(
+            Q4_state
+        )
+    
+
 
     
 
