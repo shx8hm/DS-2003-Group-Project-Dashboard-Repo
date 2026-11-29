@@ -12,6 +12,9 @@ from shinywidgets import (
     output_widget
 )
 
+import plotly
+from htmltools import HTMLDependency
+
 
 
 
@@ -48,6 +51,17 @@ from About_section_helpers import (
 """
 Q1 State SETUP
 """
+
+from Q1_dashboard_helpers import (
+    prepare_q1_data,
+    fig_dumbbell,
+    fig_trajectories,
+    get_cluster_summary_text,
+    HEALTH,
+)
+
+Q1_state = prepare_q1_data(df)
+
 
 
 
@@ -120,7 +134,22 @@ Q4_state = prepare_q4_data(df)
 # ============================================================================
 # PART 2: Dashboard Structure (tabbed between: About, Q1, Q2, Q3, Q4)
 # ============================================================================
+
+# Load plotly.js once in <head> from the copy bundled with plotly.py.
+# The animated Q1 chart is rendered via fig.to_html(include_plotlyjs=False),
+# and its inline Plotly.newPlot script needs a global Plotly at insertion time.
+# (include_plotlyjs="cdn" cannot work there: jQuery loads cross-domain scripts
+# asynchronously, so the inline script runs before the CDN finishes loading.)
+plotly_js_dep = HTMLDependency(
+    "plotly",
+    plotly.__version__,
+    source={"package": "plotly", "subdir": "package_data"},
+    script={"src": "plotly.min.js"},
+)
+
 app_ui = ui.page_navbar(
+
+    plotly_js_dep,
 
     # ============================================================
     # ABOUT TAB (dataset overview, project goals, static insights)
@@ -433,11 +462,96 @@ app_ui = ui.page_navbar(
     # ============================================================
 
     ui.nav_panel(
-        "Q1",
 
-        ui.h3("Question 1"),
+        "Q1 - Development Patterns",
 
-        ui.p("Notebook integration pending")
+        ui.layout_sidebar(
+
+            ui.sidebar(
+
+                ui.input_select(
+                    "q1_health",
+                    "Health Indicator",
+                    choices={
+                        "life_exp":
+                            "Life Expectancy",
+
+                        "infant_mort":
+                            "Infant Mortality",
+
+                        "u5_mort":
+                            "Under-5 Mortality",
+                    },
+                    selected="life_exp",
+                ),
+
+                ui.input_slider(
+                    "q1_start",
+                    "Start Year",
+                    min=1980,
+                    max=2010,
+                    value=1980,
+                ),
+
+                ui.input_slider(
+                    "q1_end",
+                    "End Year",
+                    min=1980,
+                    max=2019,
+                    value=2019,
+                ),
+
+                ui.input_numeric(
+                    "q1_clusters",
+                    "Number of Clusters",
+                    value=3,
+                    min=2,
+                    max=5,
+                ),
+            ),
+
+            ui.card(
+
+                ui.card_header(
+                    "Visualization 1: Ranked Development Gains"
+                ),
+
+                ui.div(
+                    output_widget(
+                        "q1_dumbbell"
+                    ),
+                    style="max-width:1200px;",
+                ),
+            ),
+
+            ui.card(
+
+                ui.card_header(
+                    "Visualization 2: GDP vs Health Trajectories"
+                ),
+
+                ui.div(
+                    #output_widget(
+                    #    "q1_trajectory"
+                    #),
+                    ui.output_ui(
+                        "q1_trajectory"
+                    ),
+                    style="max-width:1200px;",
+                ),
+            ),
+
+            ui.card(
+
+                ui.card_header(
+                    "Visualization 3: Cluster Summary"
+                ),
+
+                ui.output_text_verbatim(
+                    "q1_cluster_summary"
+                ),
+            ),
+        ),
     ),
 
     # ============================================================
@@ -833,10 +947,102 @@ def server(input, output, session):
 
 
 
+    # ============================================================
+    # QUESTION 1 - Dynamic Render Logic
+    # ============================================================
+
+    @render_plotly
+    def q1_dumbbell():
+
+        return fig_dumbbell(
+            Q1_state["data"],
+            metric=input.q1_health(),
+            start=input.q1_start(),
+            end=input.q1_end(),
+        )
+
+
+    @reactive.calc
+    def q1_cluster_data():
+
+        fig, cluster_df = fig_trajectories(
+            Q1_state["data"],
+            health=input.q1_health(),
+            start=input.q1_start(),
+            end=input.q1_end(),
+            color_by="cluster",
+            k=input.q1_clusters(),
+        )
+
+        return (
+            fig,
+            cluster_df,
+        )
+
+    @render.ui
+    def q1_trajectory():
+        fig, _ = q1_cluster_data()
+        return ui.HTML(
+            fig.to_html(
+                include_plotlyjs=False,     # plotly.js is loaded once via plotly_js_dep
+                full_html=False,
+                auto_play=False,
+                div_id="q1_trajectory_plot",
+                config={"responsive": True, "displaylogo": False},
+            )
+        )
+
     """
-    QUESTION 1 (dynamic) RENDER LOGIC
+    @render_plotly      # BUG - the render_plotly through shiny is preventing the slider from animating properly.
+    def q1_trajectory():
+
+        fig, _ = q1_cluster_data()
+
+        # DEBUGGING below
+        print(
+            "Q1 animation diagnostics:",
+            len(fig.frames),
+            "frames"
+        )
+        if fig.frames:
+            print(
+                "First frame name:",
+                fig.frames[0].name
+            )
+
+        # Insight - python plotly serialisation (i.e., in Q1_dashboard_helpers.py's fig_trajectories()) is fine
+        d = fig.to_dict()
+        print(
+            "frames key exists:",
+            "frames" in d
+        )
+        if "frames" in d:
+            print(
+                "serialized frame count:",
+                len(d["frames"])
+            )
+        # DEBUGGING above
+
+        return fig
     """
-    # TODO
+
+
+    @render.text
+    def q1_cluster_summary():
+
+        _, cluster_df = q1_cluster_data()
+
+        all_isos = list(
+            Q1_state["data"]["iso3"]
+            .dropna()
+            .unique()
+        )
+
+        return get_cluster_summary_text(
+            cluster_df,
+            input.q1_health(),
+            all_isos,
+        )
 
     
 
