@@ -9,4 +9,4 @@ quarto
 matplotlib
 rsconnect
 seaborn
-sklearn
+scikit-learn
