@@ -183,7 +183,7 @@ def filter_data(df, year, include_east, include_southeast):
         (df["Year"] == year)
         &
         (df["region"].isin(selected_regions))
-    ].copy()
+    ].dropna(how="all").copy()
 
     return filtered_df
 
@@ -351,9 +351,10 @@ def fit_regression_line_to_fig(
 # 2.7. create_scatterplot()
 #   DESC: Helper function to plot the scatterplot and best-fit line
 def create_scatterplot(filtered_df, x_var, y_var, color_var, year, axis_ranges):
+
     # 17.3. PLOT the actual scatterplot
     fig = px.scatter(
-        filtered_df,
+        filtered_df,        # note: parameter 'filtered_df' is ALREADY filtered by (year, region)
         x = x_var,
         y = y_var,
         color = color_var,
@@ -391,10 +392,30 @@ def create_scatterplot(filtered_df, x_var, y_var, color_var, year, axis_ranges):
         "infant_mortality": "Infant Mortality (per 1000)",
         "under5_mortality": "Under-5 Mortality (per 1000)",
     }
+
+    # For the purposes of computing correlation,
+    #   both x_var and y_var MUST be non-null (for a point to be plottable)
+    correlation_df = filtered_df[[x_var, y_var]].dropna(how="any")
+    non_null_n = len(correlation_df)
+
+    # Compute correlation and display in title of Q2 scatter (if enough data)
+    if can_compute_correlation(filtered_df, x_var, y_var):
+        # compute correlation and number of plottable countries 
+        #   (ones with both x_var and y_var)        
+
+        correlation_r = correlation_df[x_var].corr(correlation_df[y_var])
+        
+        fig.update_layout(
+            title=f"{label_map[x_var]} vs {label_map[y_var]} ({year}); r = {correlation_r:.2f}; n = {non_null_n}"
+        )
+    else:
+        fig.update_layout(
+            title=f"{label_map[x_var]} vs {label_map[y_var]} ({year}); not enough points for correlation; n = {non_null_n}"
+        )
+
     fig.update_layout(  # map raw (csv) col-labels to readable ones
         xaxis_title=label_map[x_var],
         yaxis_title=label_map[y_var],
-        title=f"{label_map[x_var]} vs {label_map[y_var]} ({year})",
 
         # reasonable height and width constraints
         # height=700,
