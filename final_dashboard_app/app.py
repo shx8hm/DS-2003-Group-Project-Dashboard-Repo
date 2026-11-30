@@ -463,7 +463,45 @@ app_ui = ui.page_navbar(
 
     ui.nav_panel(
 
-        "Q1 - Development Patterns",
+        "Q1 - Development Patterns",    # page title (nav_panel)
+
+
+        # ============================================================
+        # Q1 Visual 0:
+        # Static GDP-per-capita improvement ranking
+        #
+        # Purpose:
+        #   Provide economic-development context before users
+        #   investigate health-outcome improvements.
+        #
+        # Note:
+        #   Uses the same start/end years chosen in the sidebar,
+        #   but is always GDP.
+        # ============================================================
+        ui.card(
+            ui.card_header(
+                "Visualization 0: GDP per Capita Growth"
+            ),
+
+            ui.markdown(
+                """
+                Compare GDP per capita growth between the selected
+                start and end years.
+
+                Hollow circles show the start-year value.
+                Filled circles show the end-year value.
+
+                Countries are ranked by absolute GDP-per-capita gain.
+                """
+            ),
+
+            ui.div(
+                output_widget(
+                    "q1_gdp_dumbbell"
+                ),
+                style="max-width:1200px;",
+            ),
+        ),
 
         ui.layout_sidebar(
 
@@ -642,7 +680,9 @@ app_ui = ui.page_navbar(
             # provide a clean title for Q2's scatterplot
             ui.card(
                 ui.card_header(
-                    "## Q2 Interactive Scatter: Education vs Health Outcomes (E / SE Asia)"
+                    ui.markdown(
+                        "### Q2 Interactive Scatter: Education vs Health Outcomes (E / SE Asia)"
+                    ),
                 ),
 
                 ui.markdown(
@@ -951,15 +991,46 @@ def server(input, output, session):
     # QUESTION 1 - Dynamic Render Logic
     # ============================================================
 
+    # ============================================================
+    # Q1 Visual 0: (method q1_gdp_dumbbell below)
+    # Static GDP-per-capita dumbbell chart
+    #
+    # Uses:
+    #   Existing fig_dumbbell() helper
+    #
+    # Difference:
+    #   metric is always GDP (static)
+    # ============================================================
+    @render_plotly
+    def q1_gdp_dumbbell():
+
+        fig = fig_dumbbell(
+            Q1_state["data"],
+            metric="gdp",
+            start=input.q1_start(),
+            end=input.q1_end(),
+            pct=True,   # GDP multiplier - shows rapid growth more potently (also: log scale for GDP)
+        )
+        # at render-time, make the static GDP dumbbell (change from 1980-2019) non-zoomable
+        fig.update_layout(
+            dragmode=False,
+        )
+        return fig  # to be rendered
+
     @render_plotly
     def q1_dumbbell():
 
-        return fig_dumbbell(
+        fig = fig_dumbbell(
             Q1_state["data"],
             metric=input.q1_health(),
             start=input.q1_start(),
             end=input.q1_end(),
         )
+        # at render-time, make the dynamic Health Outcome dumbbell (change from 1980-2019) non-zoomable
+        fig.update_layout(
+            dragmode=False,
+        )
+        return fig
 
 
     @reactive.calc

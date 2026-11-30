@@ -36,7 +36,7 @@ CRISIS_YEARS = (1997, 1998)
 INDICATORS = {
     "gdp": (
         "gdp_per_capita_const2010usd",
-        "GDP per capita (constant 2010 USD)"
+        "GDP per capita (constant 2010 USD), log-scale"
     ),
     "life_exp": (
         "life_expectancy",
@@ -537,13 +537,15 @@ def fig_dumbbell(
         else ".1f"
     )
 
+    # BUGFIX: explicitly index customdata fields in hovertemplate;
+    # Plotly cannot format the entire customdata row as a scalar value.
     hover = (
         "<b>%{customdata[0]}</b>"
         " · rank %{customdata[7]}<br>"
-        f"%{{customdata[1]}}: %{{customdata{fmt}}}<br>"
-        f"%{{customdata[2]}}: %{{customdata{fmt}}}<br>"
-        f"Change: %{{customdata+{fmt}}} "
-        f"(%{{customdata+.0f}}%)"
+        f"%{{customdata[1]}}: %{{customdata[3]:{fmt}}}<br>"
+        f"%{{customdata[2]}}: %{{customdata[4]:{fmt}}}<br>"
+        f"Change: %{{customdata[5]:{fmt}}} "
+        "(%{customdata[6]:+.0f}%)"
         "<extra></extra>"
     )
 
